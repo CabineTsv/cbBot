@@ -1,3 +1,4 @@
+// fixed crash on pause button click
 #include "../ui/layers/record_layer.hpp"
 
 #include <Geode/modify/PauseLayer.hpp>
@@ -15,19 +16,22 @@ class $modify(xdBotPauseLayerButton, PauseLayer) {
         sprite->setScale(0.35f);
 
         auto* btn = CCMenuItemExt::createSpriteExtra(sprite, [this](CCMenuItemSpriteExtra* sender) {
-            static_cast<RecordLayer*>(Bot::get().layer)->openMenu2(sender);
+            RecordLayer::openMenu(Mod::get()->getSettingValue<bool>("open_menu_instant"));
         });
 
-        if (!Loader::get()->isModLoaded("geode.node-ids")) {
-            auto* menu = CCMenu::create();
-            menu->setID("button"_spr);
-            addChild(menu);
+        CCNode* menu = nullptr;
+        if (Loader::get()->isModLoaded("geode.node-ids"))
+            menu = this->getChildByID("right-button-menu");
+
+        if (!menu) {
+            auto* fallbackMenu = CCMenu::create();
+            fallbackMenu->setID("button"_spr);
+            addChild(fallbackMenu);
             btn->setPosition({214, 88});
-            menu->addChild(btn);
+            fallbackMenu->addChild(btn);
             return;
         }
 
-        CCNode* menu = this->getChildByID("right-button-menu");
         menu->addChild(btn);
         menu->updateLayout();
     }
