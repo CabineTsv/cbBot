@@ -7,7 +7,17 @@
 #include "../renderer/renderer.hpp"
 #include "../settings/settings.hpp"
 #include <Geode/Geode.hpp>
+#if __has_include(<eclipse.eclipse-menu/config.hpp>)
+#include <eclipse.eclipse-menu/config.hpp>
+#elif __has_include(<eclipse.eclipse-menu/include/config.hpp>)
 #include <eclipse.eclipse-menu/include/config.hpp>
+#else
+#include <string_view>
+namespace eclipse::config {
+    template <typename T>
+    inline void setInternal(std::string_view, T) {}
+}
+#endif
 
 enum state { none, recording, playing };
 
