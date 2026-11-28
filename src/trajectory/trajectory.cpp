@@ -27,6 +27,10 @@
 
 using namespace geode::prelude;
 
+#if defined(GEODE_IS_MACOS) || defined(GEODE_IS_IOS)
+EffectManagerState::EffectManagerState() {}
+#endif
+
 namespace {
 
 
@@ -199,14 +203,18 @@ struct LayerStateGuard {
         gameState = pl->m_gameState;
         solidCount = pl->m_solidCollisionObjectsCount;
         hazardCount = pl->m_hazardCollisionObjectsCount;
+#ifndef GEODE_IS_IOS
         pl->saveDynamicSaveObjects(dynamicObjects);
         pl->saveActiveSaveObjects(activeObjects, specialObjects);
+#endif
         varianceValues = pl->m_varianceValues;
         calcNonEffectObjects = pl->m_calcNonEffectObjects;
         calcNonEffectObjectsSize = pl->m_calcNonEffectObjectsSize;
         randomSeed = GameToolbox::getfast_srand();
         if (pl->m_effectManager) {
+#ifndef GEODE_IS_IOS
             pl->m_effectManager->saveToState(effectState);
+#endif
             persistentItemMap = pl->m_effectManager->m_persistentItemCountMap;
             hasEffectState = true;
             hasPersistentItems = true;
@@ -222,8 +230,10 @@ struct LayerStateGuard {
             return;
 
         ShowTrajectory::restoreSnapshots();
+#ifndef GEODE_IS_IOS
         pl->loadDynamicSaveObjects(dynamicObjects);
         pl->loadActiveSaveObjects(activeObjects, specialObjects);
+#endif
         pl->m_gameState = gameState;
         pl->m_solidCollisionObjectsCount = solidCount;
         pl->m_hazardCollisionObjectsCount = hazardCount;
@@ -810,14 +820,14 @@ void ringJumpForTrajectory(PlayerObject* player, RingObject* ring) {
     }
 
     if (ring->m_objectType == GameObjectType::DashRing) {
-        if (auto* dashRing = typeinfo_cast<DashRingObject*>(ring))
+        if (auto* dashRing = static_cast<DashRingObject*>(ring))
             startDashingForTrajectory(player, dashRing);
         return;
     }
 
     if (ring->m_objectType == GameObjectType::GravityDashRing) {
         flipGravityForTrajectory(player, !player->m_isUpsideDown);
-        if (auto* dashRing = typeinfo_cast<DashRingObject*>(ring))
+        if (auto* dashRing = static_cast<DashRingObject*>(ring))
             startDashingForTrajectory(player, dashRing);
         return;
     }
@@ -1095,7 +1105,7 @@ void triggerObjectForTrajectory(EffectGameObject* object, GJBaseGameLayer* layer
         break;
     }
     case 2900: {
-        auto* rotate = typeinfo_cast<RotateGameplayGameObject*>(object);
+        auto* rotate = static_cast<RotateGameplayGameObject*>(object);
         if (!rotate)
             break;
 
@@ -1228,7 +1238,7 @@ bool handleSpecialObjectForTrajectory(PlayerObject* player, GameObject* object) 
         player->m_stateFlipGravity = 2;
     else if (object->m_objectID == 2069 || object->m_objectID == 3645) {
         player->m_stateForce = 2;
-        auto* forceBlock = typeinfo_cast<ForceBlockGameObject*>(object);
+        auto* forceBlock = static_cast<ForceBlockGameObject*>(object);
         if (!forceBlock)
             return false;
 
@@ -1513,6 +1523,9 @@ ShowTrajectory::BranchResult runPredictionBranch(
     ShowTrajectory::BranchResult branch;
     branch.prediction.player1 = primaryPlayer;
     branch.prediction.holding = (mode & ShowTrajectory::Hold) != 0;
+#ifdef GEODE_IS_IOS
+    return branch;
+#endif
     if (!pl)
         return branch;
 
@@ -1743,6 +1756,11 @@ void ShowTrajectory::updateTrajectory(PlayLayer* pl) {
     auto& t = trajectory();
     if (!pl || !pl->m_player1)
         return;
+
+#ifdef GEODE_IS_IOS
+    clearTrajectory();
+    return;
+#endif
 
     auto totalTimer = asp::time::Instant::now();
     auto& bot = Bot::get();
