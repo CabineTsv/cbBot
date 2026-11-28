@@ -2,6 +2,7 @@
 * Update to Geometry Dash 2.2091 and Geode v6.
 * Fix recording macros on 2 player levels (separate inputs). Inputs were inverted on playback, so clicks only registered in the dual part. Macros recorded on 2 player levels with v2.6.0 are detected and still play correctly.
 * Hardening for crashes on death in levels with a lot of objects: stale practice fix state (broken objects, checkpoints, stored frames) is now cleared when a level starts or is quit.
+* Trajectory is disabled on iOS for now, the GD 2.2091 bindings are missing functions it needs there.
 * Playing a macro from the middle of a level (start positions) now skips every input and frame fix before the current frame, and the next input plays when its frame is reached.
 
 # v2.6.0
