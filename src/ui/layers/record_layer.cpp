@@ -287,20 +287,15 @@ void RecordLayer::togglePlaying(CCObject *) {
     if (bot.state == state::playing) {
         bot.currentAction = 0;
         bot.currentFrameFix = 0;
+        bot.lastPlayFrame = -1;
+        bot.restart = false;
         bot_incompat::autoDisableBotSettings();
 
         bot.replay.xdBotMacro = bot.replay.botInfo.name == "xdBot";
 
         PlayLayer *pl = PlayLayer::get();
-        PlayLayer *plScene = CCScene::get()->getChildByType<PlayLayer>(0);
-
-        if (pl && plScene) {
-            if (!pl->m_isPaused && !pl->m_levelEndAnimationStarted)
-                pl->m_isPlatformer ? pl->resetLevelFromStart()
-                                   : pl->resetLevel();
-            else
-                bot.restart = true;
-        }
+        if (pl && !pl->m_levelEndAnimationStarted && Bot::getCurrentFrame() > 2)
+            bot.firstAttempt = false;
     }
 
     if (bot.state == state::none)
@@ -421,7 +416,7 @@ void RecordLayer::textChanged(CCTextInputNode *node) {
         float value = geode::utils::numFromString<float>(tpsInput->getString())
                           .unwrapOr(0.f);
         if (std::string_view(tpsInput->getString()) != "" && value < 999999 &&
-            value >= 0.f) {
+            value >= 1.f) {
             Bot::get().setTps(value);
             Bot::get().leftOver = 0.f;
         }
