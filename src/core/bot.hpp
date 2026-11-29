@@ -7,17 +7,6 @@
 #include "../renderer/renderer.hpp"
 #include "../settings/settings.hpp"
 #include <Geode/Geode.hpp>
-#if __has_include(<eclipse.eclipse-menu/config.hpp>)
-#include <eclipse.eclipse-menu/config.hpp>
-#elif __has_include(<eclipse.eclipse-menu/include/config.hpp>)
-#include <eclipse.eclipse-menu/include/config.hpp>
-#else
-#include <string_view>
-namespace eclipse::config {
-    template <typename T>
-    inline void setInternal(std::string_view, T) {}
-}
-#endif
 
 enum state { none, recording, playing };
 
@@ -68,6 +57,8 @@ class Bot {
     static void updateMacroInfo(PlayLayer* pl);
 
     static void updateMacroTPS();
+
+    static void ensurePlaybackTPS();
 
     static void toggleRecording();
 
@@ -142,6 +133,7 @@ class Bot {
     int lockDeltaMaxUpr = 10;
     bool stopPlaying = false;
     bool tpsEnabled = false;
+    bool tpsSupported = true;
     float tps = 240.f;
     bool clickBetweenFramesWasEnabled = false;
     bool clickBetweenStepsWasEnabled = false;
@@ -154,6 +146,9 @@ class Bot {
     std::vector<geode::Function<void(double)>> onTpsChanged;
 
     void setTpsEnabled(bool enabled) {
+        if (enabled && !tpsSupported)
+            enabled = false;
+
         if (tpsEnabled == enabled)
             return;
 
@@ -165,15 +160,11 @@ class Bot {
 
         for (auto& cb : onTpsEnabledChanged)
             cb(enabled);
-
-        if (Loader::get()->getLoadedMod("eclipse.eclipse-menu")) {
-            eclipse::config::setInternal("global.tpsbypass.toggle", enabled);
-            if (enabled)
-                eclipse::config::setInternal("global.tpsbypass", static_cast<double>(tps));
-        }
     }
 
     void setTps(float newTps) {
+        newTps = std::max(newTps, 1.f);
+
         if (tps == newTps)
             return;
 
