@@ -41,6 +41,12 @@ void resetTPSBypassState() {
     g_expectedTicks = 0;
 }
 
+static void markTpsUnsupported() {
+    auto& bot = Bot::get();
+    bot.tpsSupported = false;
+    bot.setTpsEnabled(false);
+}
+
 size_t getBaseSize() {
 #ifdef GEODE_IS_WINDOWS
     MODULEINFO info;
@@ -138,7 +144,7 @@ void applyPatches() {
                                    .build_array<40>());
 #else
         geode::log::error("TPS Bypass: JIT-less patch is not available for this GD version");
-        Bot::get().setTpsEnabled(false);
+        markTpsUnsupported();
         return;
 #endif
     } else {
@@ -239,7 +245,7 @@ void applyPatches() {
         if (addr == sinaps::not_found || bytes.empty()) {
             geode::log::error(
                 "TPS Bypass: Failed to find patch address or bytes (possibly already patched)");
-            Bot::get().setTpsEnabled(false);
+            markTpsUnsupported();
             return;
         }
 
@@ -250,7 +256,7 @@ void applyPatches() {
         } else {
             geode::log::error("TPS Bypass: Failed to patch GJBaseGameLayer::update: {}",
                               res.unwrapErr());
-            Bot::get().setTpsEnabled(false);
+            markTpsUnsupported();
             return;
         }
 
@@ -280,9 +286,7 @@ void applyPatches() {
 }
 
 $execute {
-    if (!Loader::get()->getLoadedMod("eclipse.eclipse-menu")) {
-        applyPatches();
-    }
+    applyPatches();
 }
 
 class $modify(TPSBypassGJBGLHook, GJBaseGameLayer) {
