@@ -1,3 +1,10 @@
+# Unreleased
+* Standalone TPS bypass: no longer depends on or drives Eclipse's Physics Bypass.
+* TPS bypass is now saved and restored per macro on recording and playback.
+* Playing a macro mid-level no longer restarts the level, it seeks to the current frame.
+* Fix clicks during playback replacing the macro's own inputs.
+* Frame counter no longer drifts at some TPS values.
+
 # v2.7.0
 * Update to Geometry Dash 2.2091 and Geode v6.
 * Fix recording macros on 2 player levels (separate inputs). Inputs were inverted on playback, so clicks only registered in the dual part. Macros recorded on 2 player levels with v2.6.0 are detected and still play correctly.
