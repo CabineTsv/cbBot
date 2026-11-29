@@ -7,6 +7,32 @@
 #include <Geode/modify/GJBaseGameLayer.hpp>
 #include <Geode/modify/PauseLayer.hpp>
 #include <Geode/modify/PlayLayer.hpp>
+
+namespace {
+
+struct FlagScope {
+    bool& flag;
+
+    explicit FlagScope(bool& value) : flag(value) {
+        flag = true;
+    }
+
+    ~FlagScope() {
+        flag = false;
+    }
+};
+
+bool shouldCheckIncompatibleMods() {
+    static auto lastCheck = asp::time::Instant::now();
+    if (lastCheck.elapsed().millis() < 1000)
+        return false;
+
+    lastCheck = asp::time::Instant::now();
+    return true;
+}
+
+}
+
 $execute {
     auto* mod = Mod::get();
     geode::listenForSettingChanges<std::string>("macro_accuracy", +[](std::string value) {
@@ -72,12 +98,6 @@ class $modify(PlayLayer) {
 
     void postUpdate(float dt) {
         PlayLayer::postUpdate(dt);
-
-        auto& bot = Bot::get();
-        if (bot.tpsEnabled && Loader::get()->getLoadedMod("eclipse.eclipse-menu")) {
-            eclipse::config::setInternal("global.tpsbypass.toggle", true);
-            eclipse::config::setInternal("global.tpsbypass", static_cast<double>(bot.tps));
-        }
 
         if (m_fields->delayedLevelRestart != -1 &&
             m_fields->delayedLevelRestart <= Bot::getCurrentFrame()) {
@@ -163,7 +183,7 @@ class $modify(PlayLayer) {
             bot.replay.frameFixes.clear();
             bot.checkpoints.clear();
 
-            bot.replay.framerate = 240.f;
+            bot.replay.framerate = Bot::getTPS();
             if (bot.layer)
                 static_cast<RecordLayer*>(bot.layer)->updateTPS();
         }
@@ -174,7 +194,7 @@ class $modify(BGLHook, GJBaseGameLayer) {
 
     struct Fields {
         bool macroInput = false;
-        size_t queuedMacroInputs = 0;
+        bool processingQueue = false;
     };
 
     void processQueuedButtons(float dt, bool clearInputQueue) {
@@ -217,7 +237,10 @@ class $modify(BGLHook, GJBaseGameLayer) {
         if (bot.state == state::playing)
             handlePlaying(frame);
 
-        GJBaseGameLayer::processQueuedButtons(dt, clearInputQueue);
+        {
+            FlagScope scope(m_fields->processingQueue);
+            GJBaseGameLayer::processQueuedButtons(dt, clearInputQueue);
+        }
 
         if (bot.state == state::none)
             return;
@@ -239,6 +262,10 @@ class $modify(BGLHook, GJBaseGameLayer) {
 
     void handlePlaying(int frame) {
         auto& bot = Bot::get();
+
+        if (bot.mod->getSavedValue<bool>("macro_ignore_inputs"))
+            m_queuedButtons.clear();
+
         if (m_levelEndAnimationStarted)
             return;
 
@@ -273,7 +300,6 @@ class $modify(BGLHook, GJBaseGameLayer) {
                 if (!invertedRecording)
                     input.player2 = !input.player2;
 
-                m_fields->queuedMacroInputs++;
                 queueButton(input.button, input.down, input.player2, 0.0);
             }
             bot.currentAction++;
@@ -333,12 +359,8 @@ class $modify(BGLHook, GJBaseGameLayer) {
             return GJBaseGameLayer::handleButton(hold, button, player2);
 
         if (bot.state == state::playing) {
-            bool queuedMacroInput = m_fields->queuedMacroInputs > 0;
-            if (queuedMacroInput)
-                m_fields->queuedMacroInputs--;
-
             if (bot.mod->getSavedValue<bool>("macro_ignore_inputs") && !m_fields->macroInput &&
-                !queuedMacroInput)
+                !m_fields->processingQueue)
                 return;
 
             return GJBaseGameLayer::handleButton(hold, button, player2);
@@ -346,7 +368,7 @@ class $modify(BGLHook, GJBaseGameLayer) {
 
         int frame = Bot::getCurrentFrame();
 
-        if (frame >= 10 && hold)
+        if (frame >= 10 && hold && shouldCheckIncompatibleMods())
             Bot::hasIncompatibleMods();
 
         if (bot.state != state::recording)
