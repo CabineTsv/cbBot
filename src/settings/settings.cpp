@@ -119,15 +119,7 @@ void Settings::loadRuntimeState(Bot& bot) {
     bot.trajectoryBothSides = mod->getSavedValue<bool>("macro_trajectory_both_sides");
     bot.p2mirror = mod->getSavedValue<bool>("p2_input_mirror");
     bot.tpsEnabled = mod->getSavedValue<bool>("macro_tps_enabled");
-    bot.tps = mod->getSavedValue<double>("macro_tps");
-
-    geode::queueInMainThread([&bot] {
-        if (!Loader::get()->getLoadedMod("eclipse.eclipse-menu"))
-            return;
-
-        eclipse::config::setInternal("global.tpsbypass.toggle", bot.tpsEnabled);
-        eclipse::config::setInternal("global.tpsbypass", static_cast<double>(bot.tps));
-    });
+    bot.tps = std::max(static_cast<float>(mod->getSavedValue<double>("macro_tps")), 1.f);
 
     bot.autoclicker = mod->getSavedValue<bool>("autoclicker_enabled");
     bot.autoclickerP1 = mod->getSavedValue<bool>("autoclicker_p1");
