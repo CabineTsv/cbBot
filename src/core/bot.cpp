@@ -10,6 +10,10 @@
 
 namespace {
 bool g_botBootstrapping = false;
+
+float macroFramerate(BotReplay const& replay) {
+    return replay.framerate >= 1.f ? replay.framerate : 240.f;
+}
 }
 
 Bot::Bot() {
@@ -33,7 +37,10 @@ bool Bot::enabledIncompatibleGDSettings() {
 
 float Bot::getTPS() {
     auto& bot = Bot::get();
-    return bot.tpsEnabled ? bot.tps : 240.f;
+    if (!bot.tpsEnabled || !bot.tpsSupported)
+        return 240.f;
+
+    return std::max(bot.tps, 1.f);
 }
 
 int Bot::getCurrentFrame(bool editor) {
@@ -107,8 +114,7 @@ void Bot::recordAction(int frame, int button, bool player2, bool hold) {
     if (bot.replay.inputs.empty())
         updateMacroInfo(pl);
 
-    if (bot.tpsEnabled)
-        bot.replay.framerate = bot.tps;
+    bot.replay.framerate = Bot::getTPS();
 
     for (int i = static_cast<int>(bot.replay.inputs.size()) - 1; i >= 0; --i) {
         auto& last = bot.replay.inputs[i];
@@ -240,22 +246,49 @@ void Bot::updateMacroInfo(PlayLayer* pl) {
 void Bot::updateMacroTPS() {
     auto& bot = Bot::get();
 
-    if (bot.state != state::none && !bot.replay.inputs.empty()) {
+    bool playingMacro = bot.state == state::playing && !bot.replay.inputs.empty();
+
+    if (playingMacro) {
+        float framerate = macroFramerate(bot.replay);
+
         if (bot.previousTps == 0.f) {
             bot.previousTpsEnabled = bot.tpsEnabled;
             bot.previousTps = bot.tps;
         }
 
-        bot.setTps(bot.replay.framerate);
-        bot.setTpsEnabled(bot.replay.framerate != 240.f);
+        if (framerate != 240.f && !bot.tpsSupported)
+            log::warn("Macro was recorded at {} TPS but TPS bypass is unavailable", framerate);
+
+        bot.setTps(framerate);
+        bot.setTpsEnabled(framerate != 240.f);
     } else if (bot.previousTps != 0.f) {
         bot.setTpsEnabled(bot.previousTpsEnabled);
         bot.setTps(bot.previousTps);
         bot.previousTps = 0.f;
     }
 
+    if (bot.state == state::recording)
+        bot.replay.framerate = Bot::getTPS();
+
     if (bot.layer)
         static_cast<RecordLayer*>(bot.layer)->updateTPS();
+}
+
+void Bot::ensurePlaybackTPS() {
+    auto& bot = Bot::get();
+
+    if (bot.state != state::playing || bot.replay.inputs.empty())
+        return;
+
+    float framerate = macroFramerate(bot.replay);
+    bool wantEnabled = framerate != 240.f;
+
+    if (wantEnabled && !bot.tpsSupported)
+        return;
+
+    bool matches = wantEnabled ? (bot.tpsEnabled && bot.tps == framerate) : !bot.tpsEnabled;
+    if (!matches)
+        updateMacroTPS();
 }
 
 void Bot::toggleRecording() {
