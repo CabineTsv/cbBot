@@ -142,8 +142,7 @@ void BotUpdater::runScheduler(float dt, SchedulerUpdate const& update) {
     if (updating)
         return update(dt);
 
-    if (bot.state == state::playing && !bot.tpsEnabled && bot.replay.framerate != 240.f)
-        bot.setTpsEnabled(true);
+    Bot::ensurePlaybackTPS();
 
     if (bot.state == state::none && !bot.speedhackEnabled && !bot.tpsEnabled && !bot.lockDelta &&
         !bot.frameStepper && !bot.showTrajectory) {
