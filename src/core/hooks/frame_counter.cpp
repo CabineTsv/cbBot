@@ -2,6 +2,9 @@
 
 #include <Geode/modify/GJBaseGameLayer.hpp>
 
+#include <algorithm>
+#include <cmath>
+
 class $modify(FrameCounterGJBaseGameLayer, GJBaseGameLayer) {
     void processQueuedButtons(float dt, bool clearInputQueue) {
         auto& bot = Bot::get();
@@ -15,16 +18,15 @@ class $modify(FrameCounterGJBaseGameLayer, GJBaseGameLayer) {
             !pl->m_player1->m_isDead &&
             (!pl->m_gameState.m_isDualMode || (pl->m_player2 && !pl->m_player2->m_isDead));
 
-        if (bot.state == state::playing && !bot.tpsEnabled && bot.replay.framerate != 240.f) {
-            bot.setTpsEnabled(true);
-        }
+        Bot::ensurePlaybackTPS();
 
         GJBaseGameLayer::processQueuedButtons(dt, clearInputQueue);
 
         if (!isPlaying || bot.updater.isFrozenUpdate())
             return;
 
-        int frame = static_cast<int>(pl->m_gameState.m_levelTime * Bot::getTPS());
+        double steps = pl->m_gameState.m_levelTime * static_cast<double>(Bot::getTPS());
+        int frame = static_cast<int>(std::floor(steps * (1.0 + 1e-7) + 1e-6));
         bot.updater.frameCount = std::max(frame + 1, 0);
     }
 };
