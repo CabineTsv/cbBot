@@ -169,6 +169,7 @@ class $modify(PlayLayer) {
 
         bot.currentAction = 0;
         bot.currentFrameFix = 0;
+        bot.currentSeedEvent = 0;
         bot.lastPlayFrame = -1;
         bot.restart = false;
         bot.respawnFrame = frame;
@@ -181,6 +182,7 @@ class $modify(PlayLayer) {
             bot.state == state::recording) {
             bot.replay.inputs.clear();
             bot.replay.frameFixes.clear();
+            bot.replay.seedEvents.clear();
             bot.checkpoints.clear();
 
             bot.replay.framerate = Bot::getTPS();
