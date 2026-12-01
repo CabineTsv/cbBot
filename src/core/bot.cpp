@@ -251,9 +251,10 @@ void Bot::updateMacroTPS() {
     if (playingMacro) {
         float framerate = macroFramerate(bot.replay);
 
-        if (bot.previousTps == 0.f) {
-            bot.previousTpsEnabled = bot.tpsEnabled;
-            bot.previousTps = bot.tps;
+        if (!bot.tpsOverridden) {
+            bot.savedTpsEnabled = bot.tpsEnabled;
+            bot.savedTps = bot.tps;
+            bot.tpsOverridden = true;
         }
 
         if (framerate != 240.f && !bot.tpsSupported)
@@ -261,10 +262,10 @@ void Bot::updateMacroTPS() {
 
         bot.setTps(framerate);
         bot.setTpsEnabled(framerate != 240.f);
-    } else if (bot.previousTps != 0.f) {
-        bot.setTpsEnabled(bot.previousTpsEnabled);
-        bot.setTps(bot.previousTps);
-        bot.previousTps = 0.f;
+    } else if (bot.tpsOverridden) {
+        bot.tpsOverridden = false;
+        bot.setTps(bot.savedTps);
+        bot.setTpsEnabled(bot.savedTpsEnabled);
     }
 
     if (bot.state == state::recording)
@@ -330,6 +331,7 @@ void Bot::resetState(bool cp) {
     bot.restart = false;
     bot.state = state::none;
     bot.attemptStartFrame = 0;
+    Bot::updateMacroTPS();
 
     if (!cp)
         bot.checkpoints.clear();
