@@ -1,3 +1,5 @@
+# since github is not letting macOS and iOS run at the same time
+# im gonna test something, hopefully it doesn't break
 name: Build Geode Mod
 
 on:
@@ -17,7 +19,7 @@ jobs:
           build-type: RelWithDebInfo
           
         - name: macOS
-          os: macos-latest
+          os: macos-15 # used to be macos-latest
 
         - name: Android32
           os: ubuntu-latest
@@ -28,7 +30,7 @@ jobs:
           target: Android64
         
         - name: iOS
-          os: macos-latest
+          os: macos-14 # used to be macos-latest
           target: iOS
 
     name: ${{ matrix.config.name }}
