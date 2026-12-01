@@ -220,6 +220,20 @@ void BotReplay::saveExtension(binary_writer& writer) const {
         writer << fix.p2.rotation;
         writer << fix.p2.rotate;
     }
+
+    if (seedEvents.empty())
+        return;
+
+    writer << static_cast<uint64_t>(seedEvents.size());
+
+    for (auto const& event : seedEvents) {
+        writer << static_cast<uint64_t>(event.frame);
+
+        uint8_t bytes[8];
+        for (int i = 0; i < 8; i++)
+            bytes[i] = static_cast<uint8_t>((event.seed >> (i * 8)) & 0xFF);
+        writer.write(bytes, 8);
+    }
 }
 
 void BotReplay::parseExtension(binary_reader& reader) {
@@ -245,6 +259,27 @@ void BotReplay::parseExtension(binary_reader& reader) {
         reader >> fix.p2.rotate;
 
         frameFixes.push_back(fix);
+    }
+
+    seedEvents.clear();
+    if (reader.empty())
+        return;
+
+    uint64_t seedCount = 0;
+    reader >> seedCount;
+
+    for (uint64_t i = 0; i < seedCount && !reader.empty(); i++) {
+        uint64_t frame = 0;
+        reader >> frame;
+
+        uint8_t bytes[8] = {};
+        reader.read(bytes, 8);
+
+        uint64_t seed = 0;
+        for (int j = 0; j < 8; j++)
+            seed |= static_cast<uint64_t>(bytes[j]) << (j * 8);
+
+        seedEvents.push_back({static_cast<int>(frame), seed});
     }
 }
 
