@@ -1207,7 +1207,7 @@ void RecordLayer::goToSettingsPage(int page) {
 
     tpsBg = nullptr;
 
-    for (size_t i = 0; i < 6; i++)
+    for (size_t i = 0; i < settings[page].size() && i < 6; i++)
         loadSetting(settings[page][i], ySettingPositions[i]);
 
     updateDots();
