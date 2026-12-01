@@ -59,6 +59,7 @@ const std::vector<std::vector<RecordSetting>> settings{
          0.325f, openTrajectorySettings},
         {"Enable Frame Stepper:", "macro_frame_stepper", InputType::None},
     },
+    {{"Record Seed:", "macro_record_seed", InputType::None}},
     {{"Instant respawn:", "macro_instant_respawn", InputType::None},
      {"No death effect:", "macro_no_death_effect", InputType::None},
      {"No respawn flash:", "macro_no_respawn_flash", InputType::None},
@@ -253,6 +254,7 @@ void RecordLayer::toggleRecording(CCObject *) {
     if (bot.state == state::recording) {
         bot.currentAction = 0;
         bot.currentFrameFix = 0;
+        bot.currentSeedEvent = 0;
         bot.restart = true;
         bot_incompat::autoDisableBotSettings();
 
@@ -287,6 +289,7 @@ void RecordLayer::togglePlaying(CCObject *) {
     if (bot.state == state::playing) {
         bot.currentAction = 0;
         bot.currentFrameFix = 0;
+        bot.currentSeedEvent = 0;
         bot.lastPlayFrame = -1;
         bot.restart = false;
         bot_incompat::autoDisableBotSettings();
@@ -468,6 +471,8 @@ void RecordLayer::toggleSetting(CCObject *obj) {
     // mod->getSavedValue<bool> every time
     if (id == "macro_seed_enabled")
         bot.seedEnabled = value;
+    if (id == "macro_record_seed")
+        bot.recordSeed = value;
     if (id == "macro_speedhack_enabled")
         bot.speedhackEnabled = value;
     if (id == "macro_speedhack_audio")
@@ -480,8 +485,18 @@ void RecordLayer::toggleSetting(CCObject *obj) {
         bot.clickbotOnlyPlaying = value;
     if (id == "clickbot_holding_only")
         bot.clickbotOnlyHolding = value;
-    if (id == "macro_tps_enabled")
+    if (id == "macro_tps_enabled") {
         bot.setTpsEnabled(value);
+        if (value && !bot.tpsEnabled) {
+            toggle->toggle(true);
+            bot.mod->setSavedValue(id, false);
+            FLAlertLayer::create("TPS Bypass",
+                                 "TPS Bypass could not be applied on this version of the "
+                                 "game, so it has been left <cr>off</c>.",
+                                 "OK")
+                ->show();
+        }
+    }
     if (id == "autoclicker_enabled")
         bot.autoclicker = value;
     if (id == "macro_always_practice_fixes")
