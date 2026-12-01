@@ -152,14 +152,15 @@ class Bot {
         if (tpsEnabled == enabled)
             return;
 
-        if (state == none)
-            previousTpsEnabled = tpsEnabled;
         tpsEnabled = enabled;
 
         mod->setSavedValue("macro_tps_enabled", enabled);
 
         for (auto& cb : onTpsEnabledChanged)
             cb(enabled);
+
+        if (state == recording)
+            replay.framerate = tpsEnabled && tpsSupported ? std::max(tps, 1.f) : 240.f;
     }
 
     void setTps(float newTps) {
@@ -168,18 +169,20 @@ class Bot {
         if (tps == newTps)
             return;
 
-        if (state == none)
-            previousTps = tps;
         tps = newTps;
 
         mod->setSavedValue("macro_tps", static_cast<double>(newTps));
 
         for (auto& cb : onTpsChanged)
             cb(static_cast<double>(newTps));
+
+        if (state == recording)
+            replay.framerate = tpsEnabled && tpsSupported ? std::max(tps, 1.f) : 240.f;
     }
 
-    bool previousTpsEnabled = false;
-    float previousTps = 0.f;
+    bool tpsOverridden = false;
+    bool savedTpsEnabled = false;
+    float savedTps = 240.f;
     bool autoclicker = false;
     bool autoclickerP1 = false;
     bool alwaysPracticeFixes = false;
@@ -201,6 +204,8 @@ class Bot {
 
     size_t currentAction = 0;
     size_t currentFrameFix = 0;
+    size_t currentSeedEvent = 0;
+    bool recordSeed = false;
     bool frameFixes = false;
     bool inputFixes = false;
 
