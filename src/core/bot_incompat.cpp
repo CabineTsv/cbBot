@@ -25,6 +25,7 @@ const std::vector<IncompatibleMod> incompatibleMods{
 void resetBotStateOnIncompat() {
     auto& bot = Bot::get();
     bot.state = state::none;
+    Bot::updateMacroTPS();
     Interface::updateLabels();
     Interface::updateButtons();
 }
