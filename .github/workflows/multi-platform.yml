@@ -19,7 +19,7 @@ jobs:
           build-type: RelWithDebInfo
           
         - name: macOS
-          os: macos-15 # used to be macos-latest
+          os: macos-15-intel # used to be macos-latest
 
         - name: Android32
           os: ubuntu-latest
@@ -30,7 +30,7 @@ jobs:
           target: Android64
         
         - name: iOS
-          os: macos-14 # used to be macos-latest
+          os: macos-15 # used to be macos-latest
           target: iOS
 
     name: ${{ matrix.config.name }}
