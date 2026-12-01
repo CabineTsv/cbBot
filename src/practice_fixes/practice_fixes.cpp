@@ -96,6 +96,7 @@ struct PracticeCheckpointData {
     size_t currentFrameFix = 0;
     std::vector<input> inputs;
     std::vector<gdr_legacy::FrameFix> frameFixes;
+    std::vector<SeedEvent> seedEvents;
     std::unordered_map<int, int> persistentItemMap;
     std::array<float, 2000> varianceValues = {};
     std::vector<GameObject*> calcNonEffectObjects;
@@ -137,6 +138,7 @@ struct PracticeCheckpointData {
         currentFrameFix = bot.currentFrameFix;
         inputs = bot.replay.inputs;
         frameFixes = bot.replay.frameFixes;
+        seedEvents = bot.replay.seedEvents;
     }
 
     void apply(PlayerObject* p1Obj, PlayerObject* p2Obj, PlayLayer* plObj) const {
@@ -162,10 +164,12 @@ struct PracticeCheckpointData {
         }
 
         auto& bot = Bot::get();
-        if (bot.tps != tps)
-            bot.setTps(tps);
-        if (bot.tpsEnabled != tpsEnabled)
-            bot.setTpsEnabled(tpsEnabled);
+        if (bot.state != state::none && !bot.replay.inputs.empty()) {
+            if (bot.tps != tps)
+                bot.setTps(tps);
+            if (bot.tpsEnabled != tpsEnabled)
+                bot.setTpsEnabled(tpsEnabled);
+        }
         {
             bool previousIgnore = bot.ignoreRecordAction;
             bot.ignoreRecordAction = true;
@@ -181,6 +185,7 @@ struct PracticeCheckpointData {
             if (bot.state == state::recording) {
                 bot.replay.inputs = inputs;
                 bot.replay.frameFixes = frameFixes;
+                bot.replay.seedEvents = seedEvents;
             }
 
             bot.ignoreRecordAction = previousIgnore;
@@ -202,6 +207,7 @@ struct PracticeCheckpointData {
         if (bot.state == state::recording) {
             bot.replay.inputs = inputs;
             bot.replay.frameFixes = frameFixes;
+            bot.replay.seedEvents = seedEvents;
         }
 
         int targetFrame = frame - frameOffset;
