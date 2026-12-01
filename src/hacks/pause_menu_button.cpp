@@ -24,10 +24,17 @@ class $modify(xdBotPauseLayerButton, PauseLayer) {
             menu = this->getChildByID("right-button-menu");
 
         if (!menu) {
+            auto winSize = CCDirector::sharedDirector()->getWinSize();
+
             auto* fallbackMenu = CCMenu::create();
             fallbackMenu->setID("button"_spr);
+            fallbackMenu->setPosition({0.f, 0.f});
+            fallbackMenu->setContentSize(winSize);
             addChild(fallbackMenu);
-            btn->setPosition({214, 88});
+
+            float x = std::max(winSize.width - 70.5f, winSize.width * 0.5f);
+            float y = std::max(winSize.height - 72.f, winSize.height * 0.5f);
+            btn->setPosition({x, y});
             fallbackMenu->addChild(btn);
             return;
         }
