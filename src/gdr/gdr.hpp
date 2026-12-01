@@ -76,6 +76,11 @@ struct ReplayInput : gdr::Input<> {
 
 using input = ReplayInput;
 
+struct SeedEvent {
+    int frame = 0;
+    uint64_t seed = 0;
+};
+
 struct BotReplay : gdr::Replay<BotReplay, ReplayInput> {
     BotReplay()
         : Replay("xdBot", 1) {
@@ -88,6 +93,7 @@ struct BotReplay : gdr::Replay<BotReplay, ReplayInput> {
     bool isLegacy = false;
 
     std::vector<gdr_legacy::FrameFix> frameFixes;
+    std::vector<SeedEvent> seedEvents;
 
     bool shouldParseExtension() const override {
         return botInfo.name == "xdBot";
