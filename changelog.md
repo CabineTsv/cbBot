@@ -1,4 +1,7 @@
 # Unreleased
+* New "Record Seed" setting: records the RNG seed at every Random trigger while recording and restores those exact seeds on playback.
+* Fix TPS bypass switching itself off when starting a recording or when loading a practice checkpoint.
+* The fallback pause menu button now positions itself relative to the screen size.
 * Standalone TPS bypass: no longer depends on or drives Eclipse's Physics Bypass.
 * TPS bypass is now saved and restored per macro on recording and playback.
 * Playing a macro mid-level no longer restarts the level, it seeks to the current frame.
