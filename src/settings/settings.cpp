@@ -114,6 +114,7 @@ void Settings::loadRuntimeState(Bot& bot) {
     bot.coinFinder = mod->getSavedValue<bool>("macro_coin_finder");
     bot.frameStepper = mod->getSavedValue<bool>("macro_frame_stepper");
     bot.seedEnabled = mod->getSavedValue<bool>("macro_seed_enabled");
+    bot.recordSeed = mod->getSavedValue<bool>("macro_record_seed");
     bot.frameLabel = mod->getSavedValue<bool>("macro_show_frame_label");
     bot.speedhackAudio = mod->getSavedValue<bool>("macro_speedhack_audio");
     bot.trajectoryBothSides = mod->getSavedValue<bool>("macro_trajectory_both_sides");
