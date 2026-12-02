@@ -19,7 +19,7 @@ jobs:
           build-type: RelWithDebInfo
           
         - name: macOS
-          os: macos-latest# used to be macos-latest
+          os: macos-latest # used to be macos-latest
 
         - name: Android32
           os: ubuntu-latest
