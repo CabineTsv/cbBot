@@ -23,9 +23,9 @@ using TicksType = GEODE_WINDOWS(uint32_t) GEODE_ANDROID64(uint32_t) GEODE_ANDROI
 
 static TicksType g_expectedTicks = 0;
 #ifdef GEODE_IS_IOS
-// iOS launcher has a secret space to store data, and it's located at 0x8b8000
+// iOS launcher has a secret space to store data, and it's located at 0xa4c000
 // 8 bytes are reserved for geode itself, so we can just skip 8 bytes
-constexpr uintptr_t g_jitlessSpace = 0x8c4008; // omg boob :o
+constexpr uintptr_t g_jitlessSpace = 0xa4c008;
 static TicksType* g_expectedTicksPtr = &g_expectedTicks;
 
 TicksType& expectedTicks() {
@@ -53,8 +53,12 @@ size_t getBaseSize() {
     if (GetModuleInformation(GetCurrentProcess(), GetModuleHandle(nullptr), &info, sizeof(info))) {
         return info.SizeOfImage;
     }
+    return 0x8000000;
+#elif defined(__APPLE__)
+    return GEODE_INTEL_MAC(0xBE0000) GEODE_ARM_MAC(0xAD0000) GEODE_IOS(0xA30000);
+#else
+    return 0;
 #endif
-    return 0x8000000; // 128MB fallback
 }
 
 double getActualProgress(PlayLayer* pl) {
@@ -134,8 +138,8 @@ void applyPatches() {
     if (geode::Loader::get()->isPatchless()) {
         using namespace arm64;
         g_expectedTicksPtr = std::bit_cast<TicksType*>(geode::base::get() + g_jitlessSpace);
-#if GEODE_COMP_GD_VERSION == 22081
-#define PATCH_ADDR 0x1fe724
+#if GEODE_COMP_GD_VERSION == 22091
+#define PATCH_ADDR 0x29a854
         GEODE_MOD_STATIC_PATCH(PATCH_ADDR,
                                Builder()
                                    .adrp(Register::x9, g_jitlessSpace - ((PATCH_ADDR >> 12) << 12))
@@ -169,8 +173,8 @@ void applyPatches() {
                 bytes =
                     Builder(addr)
                         .movabs(x86_64::Register64::rax, std::bit_cast<uint64_t>(&g_expectedTicks))
-                        .mov(Register32::r11d, Register64::rax)
-                        .jmp(addr + 0x43, true)
+                        .mov(Register32::edi, Register64::rax)
+                        .jmp(addr + 0x42, true)
                         .nop(4)
                         .build();
             }
@@ -181,8 +185,9 @@ void applyPatches() {
         // 2.2074: 0x87dA40 (google) / 0x87be28 (amazon)
         // 2.2081: 0x89d9f4
         auto func = dlsym(RTLD_DEFAULT, "_ZN15GJBaseGameLayer6updateEf");
-        addr = sinaps::find<"AB 19 60 1E 0A 10 62 1E 6A 09 6A 1E">(
-            static_cast<const uint8_t*>(func), 0x500);
+        if (func)
+            addr = sinaps::find<"? 19 60 1E ? 10 62 1E ? ? ? 1E">(
+                static_cast<const uint8_t*>(func), 0x500);
         if (addr != sinaps::not_found) {
             addr += reinterpret_cast<intptr_t>(func) -
                     reinterpret_cast<intptr_t>(base); // we need offset from the base
@@ -199,8 +204,9 @@ void applyPatches() {
         // 2.2074: 0x4841bc (google) / 0x483f0c (amazon)
         // 2.2081: 0x49725c
         auto func = dlsym(RTLD_DEFAULT, "_ZN15GJBaseGameLayer6updateEf");
-        addr = sinaps::find<"EE ? ? ? EE ? ? ^ F7 EE ? 7B 17 EE 90 0A">(
-            static_cast<const uint8_t*>(func), 0x500);
+        if (func)
+            addr = sinaps::find<"EE ? ? ? EE ? ? ^ F7 EE ? 7B 17 EE 90 0A">(
+                static_cast<const uint8_t*>(func), 0x500);
         if (addr != sinaps::not_found) {
             addr += reinterpret_cast<intptr_t>(func) -
                     reinterpret_cast<intptr_t>(base); // we need offset from the base
@@ -277,6 +283,8 @@ void applyPatches() {
         auto res = setupModifiedDeltaPatches();
         if (!res) {
             geode::log::error("TPSBypass: {}", res.unwrapErr());
+            markTpsUnsupported();
+            return;
         }
 #endif
 
