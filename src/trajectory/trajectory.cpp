@@ -1,3 +1,4 @@
+// fixed crashing
 #include "trajectory.hpp"
 
 #include <Geode/modify/EffectGameObject.hpp>
@@ -26,6 +27,10 @@
 #include <cstdlib>
 
 using namespace geode::prelude;
+
+#if !defined(GEODE_IS_IOS) && !defined(GEODE_IS_ANDROID)
+#define TRAJECTORY_NATIVE_STATE_SNAPSHOT 1
+#endif
 
 #if defined(GEODE_IS_MACOS) || defined(GEODE_IS_IOS)
 EffectManagerState::EffectManagerState() {}
@@ -182,10 +187,12 @@ void applyReplayInputsForPrediction(
 struct LayerStateGuard {
     PlayLayer* pl = nullptr;
     GJGameState gameState;
+#ifdef TRAJECTORY_NATIVE_STATE_SNAPSHOT
     EffectManagerState effectState;
     std::vector<SavedObjectStateRef> dynamicObjects;
     std::vector<SavedActiveObjectState> activeObjects;
     std::vector<SavedSpecialObjectState> specialObjects;
+#endif
     std::unordered_map<int, int> persistentItemMap;
     std::array<float, 2000> varianceValues = {};
     std::vector<GameObject*> calcNonEffectObjects;
@@ -203,7 +210,7 @@ struct LayerStateGuard {
         gameState = pl->m_gameState;
         solidCount = pl->m_solidCollisionObjectsCount;
         hazardCount = pl->m_hazardCollisionObjectsCount;
-#ifndef GEODE_IS_IOS
+#ifdef TRAJECTORY_NATIVE_STATE_SNAPSHOT
         pl->saveDynamicSaveObjects(dynamicObjects);
         pl->saveActiveSaveObjects(activeObjects, specialObjects);
 #endif
@@ -212,7 +219,7 @@ struct LayerStateGuard {
         calcNonEffectObjectsSize = pl->m_calcNonEffectObjectsSize;
         randomSeed = GameToolbox::getfast_srand();
         if (pl->m_effectManager) {
-#ifndef GEODE_IS_IOS
+#ifdef TRAJECTORY_NATIVE_STATE_SNAPSHOT
             pl->m_effectManager->saveToState(effectState);
 #endif
             persistentItemMap = pl->m_effectManager->m_persistentItemCountMap;
@@ -230,7 +237,7 @@ struct LayerStateGuard {
             return;
 
         ShowTrajectory::restoreSnapshots();
-#ifndef GEODE_IS_IOS
+#ifdef TRAJECTORY_NATIVE_STATE_SNAPSHOT
         pl->loadDynamicSaveObjects(dynamicObjects);
         pl->loadActiveSaveObjects(activeObjects, specialObjects);
 #endif
@@ -241,8 +248,10 @@ struct LayerStateGuard {
         pl->m_calcNonEffectObjects = calcNonEffectObjects;
         pl->m_calcNonEffectObjectsSize = calcNonEffectObjectsSize;
         GameToolbox::fast_srand(randomSeed);
+#ifdef TRAJECTORY_NATIVE_STATE_SNAPSHOT
         if (pl->m_effectManager && hasEffectState)
             pl->m_effectManager->loadFromState(effectState);
+#endif
         if (pl->m_effectManager && hasPersistentItems)
             pl->m_effectManager->m_persistentItemCountMap = persistentItemMap;
     }
