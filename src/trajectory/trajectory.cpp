@@ -1,4 +1,4 @@
-// fixed crashing
+// fixed lag + crashing
 #include "trajectory.hpp"
 
 #include <Geode/modify/EffectGameObject.hpp>
@@ -22,6 +22,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -117,6 +118,29 @@ uint64_t trajectoryRefreshSignature(Bot const& bot, PlayLayer* pl) {
 }
 
 int64_t g_lastTrajectoryRefreshMs = 0;
+uint64_t g_lastTrajectorySignature = 0;
+bool g_trajectoryDrawn = false;
+bool g_branchBudgetActive = false;
+int64_t g_branchBudgetUs = 0;
+
+using TrajectoryClock = std::chrono::steady_clock;
+
+constexpr int64_t kTrajectoryBudgetUs = 12000;
+constexpr int64_t kTrajectoryMinBranchBudgetUs = 1500;
+
+struct BranchBudgetScope {
+    BranchBudgetScope(int branchCount) {
+        g_branchBudgetUs = std::max(
+            kTrajectoryBudgetUs / std::max(branchCount, 1),
+            kTrajectoryMinBranchBudgetUs
+        );
+        g_branchBudgetActive = true;
+    }
+
+    ~BranchBudgetScope() {
+        g_branchBudgetActive = false;
+    }
+};
 
 bool shouldLogSlowTrajectory(int64_t totalMs) {
     return totalMs >= 50;
@@ -1590,7 +1614,14 @@ ShowTrajectory::BranchResult runPredictionBranch(
         }
     }
 
+    auto branchStart = TrajectoryClock::now();
     for (int i = 0; i < predictionLength; i++) {
+        if (g_branchBudgetActive && (i & 15) == 15 &&
+            std::chrono::duration_cast<std::chrono::microseconds>(
+                TrajectoryClock::now() - branchStart
+            ).count() > g_branchBudgetUs)
+            break;
+
         if (i >= predictionLength - 40)
             color.a = (predictionLength - i) / 40.f;
         otherColor.a = color.a;
@@ -1711,6 +1742,7 @@ $execute {
 };
 
 void ShowTrajectory::clearTrajectory() {
+    g_trajectoryDrawn = false;
     if (auto* node = trajectoryNode(false)) {
         node->clear();
         node->setVisible(false);
@@ -1781,10 +1813,19 @@ void ShowTrajectory::updateTrajectory(PlayLayer* pl) {
     auto* node = trajectoryNode(false);
     if (!node)
         return;
+
+    uint64_t signature = trajectoryRefreshSignature(bot, pl);
+    if (g_trajectoryDrawn && signature == g_lastTrajectorySignature && node->isVisible())
+        return;
+
     node->clear();
     node->setVisible(true);
     bool platformerBothSides = bot.trajectoryBothSides;
     bool previousSafeMode = bot.safeMode;
+    bool platformerDirections = pl->m_levelSettings->m_platformerMode && platformerBothSides;
+    bool twoPlayerSplit = pl->m_player2 && pl->m_gameState.m_isDualMode &&
+        pl->m_levelSettings->m_twoPlayerMode;
+    BranchBudgetScope budget((platformerDirections ? 9 : 3) * (twoPlayerSplit ? 2 : 1));
 
     bot.safeMode = true;
     t.creatingTrajectory = true;
@@ -1816,6 +1857,9 @@ void ShowTrajectory::updateTrajectory(PlayLayer* pl) {
 
     hideFakePlayer(t.m_fakePlayer1);
     hideFakePlayer(t.m_fakePlayer2);
+
+    g_lastTrajectorySignature = signature;
+    g_trajectoryDrawn = true;
 
     auto totalMs = totalTimer.elapsed().millis();
     g_lastTrajectoryRefreshMs = totalMs;
@@ -2124,6 +2168,7 @@ void ShowTrajectory::initForLayer(PlayLayer* pl) {
 }
 
 void ShowTrajectory::uninit() {
+    g_trajectoryDrawn = false;
     auto& t = trajectory();
     t.cancelTrajectory = false;
     t.creatingTrajectory = false;
