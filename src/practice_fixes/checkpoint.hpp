@@ -242,7 +242,6 @@ struct SupplementalPlayerState {
     float m_audioScale = 0.0f;
     float m_unkAngle1 = 0.0f;
 
-    #ifndef GEODE_IS_ANDROID
     std::unordered_map<int, GJPointDouble> m_rotateObjectsRelated;
     std::unordered_map<int, GameObject*> m_potentialSlopeMap;
     std::unordered_set<int> m_ringRelatedSet;
@@ -251,7 +250,6 @@ struct SupplementalPlayerState {
     std::vector<float> m_playerFollowFloats;
     std::vector<CCObject*> m_touchingRings;
     std::string m_currentRobotAnimation;
-    #endif
 
     SupplementalPlayerState() = default;
 
@@ -489,7 +487,6 @@ struct SupplementalPlayerState {
         m_audioScale                    = p->m_audioScale;
         m_unkAngle1                     = p->m_unkAngle1;
 
-        #ifndef GEODE_IS_ANDROID
         m_rotateObjectsRelated          = p->m_rotateObjectsRelated;
         m_potentialSlopeMap             = p->m_potentialSlopeMap;
         m_ringRelatedSet                = p->m_usedRings;
@@ -498,9 +495,10 @@ struct SupplementalPlayerState {
         m_playerFollowFloats            = p->m_playerFollowFloats;
         m_currentRobotAnimation         = p->m_currentRobotAnimation;
         m_touchingRings.clear();
-        for (int i = 0; i < p->m_touchingRings->count(); i++)
-            m_touchingRings.push_back(p->m_touchingRings->objectAtIndex(i));
-        #endif
+        if (p->m_touchingRings) {
+            for (int i = 0; i < p->m_touchingRings->count(); i++)
+                m_touchingRings.push_back(p->m_touchingRings->objectAtIndex(i));
+        }
     }
 
     void apply(PlayerObject* p) const {
@@ -739,7 +737,6 @@ struct SupplementalPlayerState {
         p->m_audioScale                     = m_audioScale;
         p->m_unkAngle1                      = m_unkAngle1;
 
-        #ifndef GEODE_IS_ANDROID
         p->m_rotateObjectsRelated           = m_rotateObjectsRelated;
         p->m_potentialSlopeMap              = m_potentialSlopeMap;
         p->m_usedRings                 = m_ringRelatedSet;
@@ -747,10 +744,11 @@ struct SupplementalPlayerState {
         p->m_touchedForceIds                 = m_jumpPadRelated;
         p->m_playerFollowFloats             = m_playerFollowFloats;
         p->m_currentRobotAnimation          = m_currentRobotAnimation;
-        p->m_touchingRings->removeAllObjects();
-        for (CCObject* obj : m_touchingRings)
-            p->m_touchingRings->addObject(obj);
-        #endif
+        if (p->m_touchingRings) {
+            p->m_touchingRings->removeAllObjects();
+            for (CCObject* obj : m_touchingRings)
+                p->m_touchingRings->addObject(obj);
+        }
     }
 };
 
@@ -765,9 +763,7 @@ struct SupplementalPlayLayerState {
     int m_commandIndex = 0;
     bool m_isPaused = false;
 
-    #ifndef GEODE_IS_ANDROID
     std::unordered_map<int, GameObjectPhysics> m_gameObjectPhysics;
-    #endif
 
     SupplementalPlayLayerState() = default;
 
@@ -783,9 +779,7 @@ struct SupplementalPlayLayerState {
         m_commandIndex          = pl->m_gameState.m_commandIndex;
         m_isPaused              = pl->m_isPaused;
 
-        #ifndef GEODE_IS_ANDROID
         m_gameObjectPhysics     = pl->m_gameState.m_gameObjectPhysics;
-        #endif
     }
 
     void apply(PlayLayer* pl) const {
@@ -800,8 +794,6 @@ struct SupplementalPlayLayerState {
         pl->m_gameState.m_commandIndex = m_commandIndex;
         pl->m_isPaused              = m_isPaused;
 
-        #ifndef GEODE_IS_ANDROID
         pl->m_gameState.m_gameObjectPhysics = m_gameObjectPhysics;
-        #endif
     }
 };
