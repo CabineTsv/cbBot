@@ -8,6 +8,9 @@
 
 #include <sinaps.hpp>
 
+#include <ranges>
+#include <vector>
+
 #ifdef GEODE_IS_WINDOWS
 #include <Psapi.h>
 #endif
@@ -41,10 +44,30 @@ void resetTPSBypassState() {
     g_expectedTicks = 0;
 }
 
+static std::vector<geode::Hook*> g_tpsHooks;
+
+static void syncTpsHooks() {
+    auto& bot = Bot::get();
+    bool enabled = bot.tpsEnabled && bot.tpsSupported;
+    for (auto* hook : g_tpsHooks)
+        (void)hook->toggle(enabled);
+}
+
+static void setupTpsHooks(auto& hooks) {
+    constexpr int32_t safeHookPriority = 0x500000;
+    bool enabled = geode::Mod::get()->getSavedValue<bool>("macro_tps_enabled");
+    for (auto& hook : hooks | std::views::values) {
+        hook->setPriority(safeHookPriority);
+        hook->setAutoEnable(enabled);
+        g_tpsHooks.push_back(hook.get());
+    }
+}
+
 static void markTpsUnsupported() {
     auto& bot = Bot::get();
     bot.tpsSupported = false;
     bot.setTpsEnabled(false);
+    syncTpsHooks();
 }
 
 size_t getBaseSize() {
@@ -133,6 +156,9 @@ geode::Result<> setupModifiedDeltaPatches() {
 #endif
 
 void applyPatches() {
+    Bot::get().onTpsEnabledChanged.push_back([](bool) {
+        syncTpsHooks();
+    });
 
 #ifdef GEODE_IS_IOS
     if (geode::Loader::get()->isPatchless()) {
@@ -188,6 +214,8 @@ void applyPatches() {
         if (func)
             addr = sinaps::find<"? 19 60 1E ? 10 62 1E ? ? ? 1E">(
                 static_cast<const uint8_t*>(func), 0x500);
+        else
+            geode::log::error("TPS Bypass: GJBaseGameLayer::update symbol was not found");
         if (addr != sinaps::not_found) {
             addr += reinterpret_cast<intptr_t>(func) -
                     reinterpret_cast<intptr_t>(base); // we need offset from the base
@@ -207,6 +235,8 @@ void applyPatches() {
         if (func)
             addr = sinaps::find<"EE ? ? ? EE ? ? ^ F7 EE ? 7B 17 EE 90 0A">(
                 static_cast<const uint8_t*>(func), 0x500);
+        else
+            geode::log::error("TPS Bypass: GJBaseGameLayer::update symbol was not found");
         if (addr != sinaps::not_found) {
             addr += reinterpret_cast<intptr_t>(func) -
                     reinterpret_cast<intptr_t>(base); // we need offset from the base
@@ -250,7 +280,10 @@ void applyPatches() {
 
         if (addr == sinaps::not_found || bytes.empty()) {
             geode::log::error(
-                "TPS Bypass: Failed to find patch address or bytes (possibly already patched)");
+                "TPS Bypass: Failed to find patch address or bytes (GD {}, Geode {}, possibly already "
+                "patched by another mod)",
+                GEODE_COMP_GD_VERSION,
+                geode::Loader::get()->getVersion().toVString());
             markTpsUnsupported();
             return;
         }
@@ -277,6 +310,8 @@ void applyPatches() {
             (void)patch->toggle(Bot::get().tpsEnabled);
         }
 
+        syncTpsHooks();
+
 // on macOS, we also have to patch instructions in GJBaseGameLayer::getModifiedDelta because it's
 // inlined
 #ifdef REQUIRE_MODIFIED_DELTA_PATCH
@@ -299,6 +334,10 @@ $execute {
 
 class $modify(TPSBypassGJBGLHook, GJBaseGameLayer) {
 
+    static void onModify(auto& self) {
+        setupTpsHooks(self.m_hooks);
+    }
+
     struct Fields {
         double m_extraDelta = 0.0;
     };
@@ -311,12 +350,12 @@ class $modify(TPSBypassGJBGLHook, GJBaseGameLayer) {
             dt = 0.f;
         }
 
-        auto totalDelta = dt + m_fields->m_extraDelta;
+        auto totalDelta = dt + m_extraDelta;
         auto timestep = std::min(m_gameState.m_timeWarp, 1.f) * spt;
         auto steps = std::round(totalDelta / timestep);
         auto newDelta = steps * timestep;
         if (applyExtraDelta)
-            m_fields->m_extraDelta = totalDelta - newDelta;
+            m_extraDelta = totalDelta - newDelta;
         return newDelta;
     }
 
@@ -357,6 +396,10 @@ class $modify(TPSBypassGJBGLHook, GJBaseGameLayer) {
 };
 
 class $modify(TPSBypassPLHook, PlayLayer) {
+
+    static void onModify(auto& self) {
+        setupTpsHooks(self.m_hooks);
+    }
 
     // we would like to fix the percentage calculation, which uses constant 240 TPS to determine the
     // progress
