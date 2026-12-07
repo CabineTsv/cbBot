@@ -1,4 +1,9 @@
 # Unreleased
+* Fix Show Trajectory crashing on Android (the effect manager state it relied on can't be created there).
+* Show Trajectory no longer recalculates while nothing changed (paused, frame stepping) and limits the time spent per refresh, removing the big lag spikes.
+* TPS bypass now follows Eclipse's approach: its stepping hooks only run while enabled, at the safest priority, and use the game's own extra delta.
+* TPS bypass logs the game and Geode version when its patch can't be found.
+* Practice fixes on Android now save and restore the same player and game physics state as other platforms, fixing macros recorded with checkpoints desyncing partway through long levels.
 * New "Record Seed" setting: records the RNG seed at every Random trigger while recording and restores those exact seeds on playback.
 * Fix TPS bypass switching itself off when starting a recording or when loading a practice checkpoint.
 * The fallback pause menu button now positions itself relative to the screen size.
